@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.8, 3.9, '3.10', '3.11']
+
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest flake8
+    
+    - name: Lint with flake8
+      run: |
+        # Stop the build if there are Python syntax errors or undefined names
+        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        # Exit-zero treats all errors as warnings
+        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+    
+    - name: Test configuration template
+      run: |
+        # Test that config template is valid Python
+        python -c "import config_template; print('Config template is valid')"
+    
+    - name: Test imports
+      run: |
+        # Test that main modules can be imported (without config.py)
+        python -c "
+        try:
+            from aggregator import ContentAggregator
+            from processor import ContentProcessor
+            from poster import TwitterPoster
+            print('✅ All modules import successfully')
+        except ImportError as e:
+            if 'config' in str(e):
+                print('✅ Import test passed (config.py not required for import test)')
+            else:
+                raise e
+        "
